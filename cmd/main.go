@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net"
 	"net/http"
@@ -32,7 +33,9 @@ import (
 )
 
 func waitForReady(ctx context.Context, interval time.Duration ,check func(context.Context) error) error {
-	err := check(ctx)
+	attemptCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	err := check(attemptCtx)
 	if err == nil {
 		return nil
 	}
@@ -43,7 +46,7 @@ func waitForReady(ctx context.Context, interval time.Duration ,check func(contex
 	for {
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
+			return fmt.Errorf("context canceled while waiting for readiness: %w %w", ctx.Err(), err)
 		case <-ticker.C:
 			err := check(ctx)
 			if err == nil {
