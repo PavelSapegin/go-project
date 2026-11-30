@@ -1,0 +1,48 @@
+services:
+  catalog-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: catalog-service.local
+    container_name: catalog-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      MOVIE_BASE_URL: ${MOVIE_BASE_URL:-https://homeworksite.site}
+      HTTP_ADDR: ":8080"
+      DATABASE_URL: "postgres://postgres:password@postgres:5432/postgres?sslmode=disable"
+      REDIS_ADDR: "redis:6379"
+    ports:
+      - "8080:8080"
+    restart: unless-stoped
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: catalog-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: postgres
+
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 3s
+      timeout: 30s
+      retries: 20
+    
+  redis:
+    image: redis:7-alpine
+    container_name: catalog-redis
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 30s
+      retries: 20
+
+volumes:
+  pgdata:
