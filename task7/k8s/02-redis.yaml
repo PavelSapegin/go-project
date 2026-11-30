@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog-redis
+  labels: { app: catalog-redis}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: catalog-redis}
+  template:
+    metadata:
+      labels: { app: catalog-redis}
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          ports:
+           - containerPort: 6379
+          readinessProbe:
+            exec: { command: ["redis-cli", "ping"]}
+            initialDelaySeconds: 3
+            periodSeconds: 3
+          livenessProbe:
+            exec: { command: ["redis-cli", "ping"]}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests: { cpu: "50m", memory: "64Mi"}
+            limits: { cpu: "250m", memory: "128Mi"}
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-redis
+spec:
+  selector: { app: catalog-redis }
+  ports:
+   - port: 6379
+     targetPort: 6379
