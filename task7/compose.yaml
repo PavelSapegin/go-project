@@ -17,7 +17,7 @@ services:
       REDIS_ADDR: "redis:6379"
     ports:
       - "8080:8080"
-    restart: unless-stoped
+    restart: unless-stopped
 
   postgres:
     image: postgres:16-alpine
