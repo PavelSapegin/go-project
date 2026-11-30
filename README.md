@@ -156,3 +156,38 @@ curl -s "http://localhost:8080/last-movie"
 # Swagger UI
 open "http://localhost:8080/swagger/index.html"
 ```
+
+## Docker Compose
+
+```bash
+docker compose up --build        # запуск
+docker compose down -v           # остановка + удаление данных
+```
+
+API: `http://localhost:8080`. Переопределение стенда:
+```bash
+MOVIE_BASE_URL="https://example.com" docker compose up --build
+```
+
+Переменные окружения (передаются в контейнер приложения):
+`MOVIE_BASE_URL`, `HTTP_ADDR`, `DATABASE_URL`, `REDIS_ADDR`. В Compose DSN и Redis-адрес используют сетевые имена сервисов `postgres` и `redis`.
+
+## Kubernetes
+
+```bash
+# применить всё
+kubectl apply -f k8s/
+
+# изменить число реплик
+kubectl scale deployment/catalog-service --replicas=3
+
+# проверка
+kubectl get pods -l app=catalog-service
+kubectl port-forward svc/catalog-service 8080:80
+curl -s "http://localhost:8080/search?q=Solaris"
+```
+
+Пример ответа при двух готовых репликах:
+```json
+[{"id":1,"title":"Solaris","year":1972,"director":"Andrei Tarkovsky"}]
+```
