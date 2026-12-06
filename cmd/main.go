@@ -7,6 +7,10 @@ import (
 	"os"
 	"time"
 	"context"
+	"errors"
+	"os/signal"
+	"sync"
+	"syscall"
 
 	_ "task3-http-grpc/docs"
 	moviepb "task3-http-grpc/proto"
@@ -41,6 +45,11 @@ func main() {
 	serverAddr := os.Getenv("HTTP_ADDR")
 	if serverAddr == "" {
 		serverAddr = ":8080"
+	}
+
+	grpcAddr := os.Getenv("GRPC_ADDR")
+	if grpcAddr == "" {
+		grpcAddr = ":50051"
 	}
 
 	dbURL := os.Getenv("DATABASE_URL")
@@ -86,32 +95,25 @@ func main() {
 	}
 	log.Println("Movie synchronization completed.")
 
+	appCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
-	// Start the gRPC server in a separate goroutine
-	go func() {
-		lis, err := net.Listen("tcp", ":50051")
-		if err != nil {
-			log.Fatalf("failed to listen: %v", err)
-		}
+	lis, err := net.Listen("tcp", grpcAddr)
+	if err != nil {
+		log.Fatalf("failed to listen: %v", err)
+	}
 
-		grpcServer := grpc.NewServer()
-		moviepb.RegisterMovieServiceServer(grpcServer, &grpchandler.MovieServiceServer{UseCase: &useCase})
+	grpcServer := grpc.NewServer()
+	moviepb.RegisterMovieServiceServer(grpcServer, &grpchandler.MovieServiceServer{UseCase: &useCase})
 
-		log.Printf("Starting gRPC server on %s", ":50051")
-		if err := grpcServer.Serve(lis); err != nil {
-			log.Fatalf("failed to serve: %v", err)
-		}
-	}()
-
-	// Initialize the HTTP server and handlers
-	handler := httphandler.NewMovieHandler(&useCase)
+	movieHandler := httphandler.NewMovieHandler(&useCase)
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /load-movies", handler.GetMovieFromTo)
-	mux.HandleFunc("GET /last-movie", handler.GetLastMovie)
-	mux.HandleFunc("GET /swagger/", httpSwagger.Handler())
+	mux.HandleFunc("/load-movies", movieHandler.GetMovieFromTo)
+	mux.HandleFunc("/last-movie", movieHandler.GetLastMovie)
+	mux.HandleFunc("/swagger/", httpSwagger.Handler())
 
-	server := &http.Server{
+	httpServer := &http.Server{
 		Addr:         serverAddr,
 		Handler:      mux,
 		ReadTimeout:  5 * time.Second,
@@ -119,9 +121,41 @@ func main() {
 		IdleTimeout:  120 * time.Second,
 	}
 
-	log.Printf("Starting server on %s", serverAddr)
+	var wg sync.WaitGroup
+	wg.Add(1)
 
-	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-		log.Fatalf("Could not listen on %s: %v\n", serverAddr, err)
+	wg.Go(func() {
+		defer wg.Done()
+		log.Printf("Starting gRPC server on %s", grpcAddr)
+		if err := grpcServer.Serve(lis); err != nil {
+			log.Fatalf("failed to serve gRPC: %v", err)
+			stop()
+		}
+	})
+
+	wg.Add(1)
+	wg.Go(func() {
+		defer wg.Done()
+		log.Printf("Starting HTTP server on %s", serverAddr)
+		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("failed to serve HTTP: %v", err)
+			stop()
+		}
+	})
+
+	<-appCtx.Done()
+
+	log.Println("Shutting down servers...")
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	if err := httpServer.Shutdown(shutdownCtx); err != nil {
+		log.Printf("HTTP server shutdown error: %v", err)
 	}
+
+	grpcServer.GracefulStop()
+
+	wg.Wait()
+	log.Println("Servers stopped gracefully.")
 }

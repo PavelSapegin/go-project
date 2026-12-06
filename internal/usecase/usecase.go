@@ -123,17 +123,14 @@ func worker(ctx context.Context, wg *sync.WaitGroup,jobs <-chan int, results cha
 			workerCancel()
 
 			if err != nil {
-				fmt.Printf("Failed to fetch request for movieID = %d: %v\n", movieID, err)
 				continue
 			}
 			
 			select {
 			case <- ctx.Done():
-				fmt.Printf("Context for worker %d was canceled\n", movieID)
 				return
 			
 			case results <- res:
-				fmt.Printf("Get movie %d\n", movieID)
 			}
 		}
 
@@ -148,8 +145,6 @@ func (m *MovieUseCase) SynchronizeMovies(ctx context.Context) error {
 		}
 		return fmt.Errorf("Couldn't get last movie: %w", err)
 	}
-
-	fmt.Printf("Found last film")
 
 	existingMovies, err := m.MovieRepo.GetMoviesBatch(ctx, 1, lastMovie.MovieId)
 	if err != nil {
