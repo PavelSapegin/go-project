@@ -1,4 +1,4 @@
-package handler
+package http
 
 import (
 	"context"
@@ -132,7 +132,7 @@ func (h *MovieHandler) GetMovieFromTo(w http.ResponseWriter, r *http.Request) {
 // @Summary Get the last movie
 // @Description Fetches the last movie from the external service.
 // @Produce json
-// @Success 200 {object} client.Response "Last movie details"
+// @Success 200 {object} MovieResponse "Last movie details"
 // @Failure 404 {string} string "No movies found"
 // @Failure 502 {object} ErrorResponse "External service error"
 // @Failure 504 {string} string "Request to external service timed out"

@@ -1,5 +1,21 @@
 definitions:
-  client.Response:
+  http.ErrorResponse:
+    properties:
+      message:
+        type: string
+    type: object
+  http.LoadMoviesResponse:
+    properties:
+      errors:
+        additionalProperties:
+          type: string
+        type: object
+      movies:
+        items:
+          $ref: '#/definitions/http.MovieResponse'
+        type: array
+    type: object
+  http.MovieResponse:
     properties:
       director:
         type: string
@@ -9,22 +25,6 @@ definitions:
         type: string
       year:
         type: integer
-    type: object
-  handler.ErrorResponse:
-    properties:
-      message:
-        type: string
-    type: object
-  handler.LoadMoviesResponse:
-    properties:
-      errors:
-        additionalProperties:
-          type: string
-        type: object
-      movies:
-        items:
-          $ref: '#/definitions/client.Response'
-        type: array
     type: object
 info:
   contact: {}
@@ -42,7 +42,7 @@ paths:
         "200":
           description: Last movie details
           schema:
-            $ref: '#/definitions/client.Response'
+            $ref: '#/definitions/http.MovieResponse'
         "404":
           description: No movies found
           schema:
@@ -50,7 +50,7 @@ paths:
         "502":
           description: External service error
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/http.ErrorResponse'
         "504":
           description: Request to external service timed out
           schema:
@@ -77,7 +77,7 @@ paths:
         "200":
           description: List of fetched movies along with any partial errors
           schema:
-            $ref: '#/definitions/handler.LoadMoviesResponse'
+            $ref: '#/definitions/http.LoadMoviesResponse'
         "400":
           description: Missing or invalid 'from' or 'to' parameter
           schema:

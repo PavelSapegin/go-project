@@ -11,13 +11,13 @@ import (
 	_ "task3-http-grpc/docs"
 	moviepb "task3-http-grpc/proto"
 
-	"task3-http-grpc/internal/grpc_server"
+	grpchandler "task3-http-grpc/internal/handler/grpc"
 
 	httpSwagger "github.com/swaggo/http-swagger/v2"
 	"google.golang.org/grpc"
 
 	"task3-http-grpc/internal/adapter"
-	"task3-http-grpc/internal/handler"
+	httphandler "task3-http-grpc/internal/handler/http"
 	"task3-http-grpc/internal/usecase"
 	"task3-http-grpc/internal/repository"
 	
@@ -95,7 +95,7 @@ func main() {
 		}
 
 		grpcServer := grpc.NewServer()
-		moviepb.RegisterMovieServiceServer(grpcServer, &grpc_server.MovieServiceServer{UseCase: &useCase})
+		moviepb.RegisterMovieServiceServer(grpcServer, &grpchandler.MovieServiceServer{UseCase: &useCase})
 
 		log.Printf("Starting gRPC server on %s", ":50051")
 		if err := grpcServer.Serve(lis); err != nil {
@@ -104,7 +104,7 @@ func main() {
 	}()
 
 	// Initialize the HTTP server and handlers
-	handler := handler.NewMovieHandler(&useCase)
+	handler := httphandler.NewMovieHandler(&useCase)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /load-movies", handler.GetMovieFromTo)

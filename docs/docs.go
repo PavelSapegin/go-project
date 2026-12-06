@@ -27,7 +27,7 @@ const docTemplate = `{
                     "200": {
                         "description": "Last movie details",
                         "schema": {
-                            "$ref": "#/definitions/client.Response"
+                            "$ref": "#/definitions/http.MovieResponse"
                         }
                     },
                     "404": {
@@ -39,7 +39,7 @@ const docTemplate = `{
                     "502": {
                         "description": "External service error",
                         "schema": {
-                            "$ref": "#/definitions/handler.ErrorResponse"
+                            "$ref": "#/definitions/http.ErrorResponse"
                         }
                     },
                     "504": {
@@ -78,7 +78,7 @@ const docTemplate = `{
                     "200": {
                         "description": "List of fetched movies along with any partial errors",
                         "schema": {
-                            "$ref": "#/definitions/handler.LoadMoviesResponse"
+                            "$ref": "#/definitions/http.LoadMoviesResponse"
                         }
                     },
                     "400": {
@@ -104,7 +104,32 @@ const docTemplate = `{
         }
     },
     "definitions": {
-        "client.Response": {
+        "http.ErrorResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "http.LoadMoviesResponse": {
+            "type": "object",
+            "properties": {
+                "errors": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "movies": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/http.MovieResponse"
+                    }
+                }
+            }
+        },
+        "http.MovieResponse": {
             "type": "object",
             "properties": {
                 "director": {
@@ -118,31 +143,6 @@ const docTemplate = `{
                 },
                 "year": {
                     "type": "integer"
-                }
-            }
-        },
-        "handler.ErrorResponse": {
-            "type": "object",
-            "properties": {
-                "message": {
-                    "type": "string"
-                }
-            }
-        },
-        "handler.LoadMoviesResponse": {
-            "type": "object",
-            "properties": {
-                "errors": {
-                    "type": "object",
-                    "additionalProperties": {
-                        "type": "string"
-                    }
-                },
-                "movies": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/client.Response"
-                    }
                 }
             }
         }
