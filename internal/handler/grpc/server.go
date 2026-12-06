@@ -1,11 +1,10 @@
-package grpc_server
+package grpc
 
 import (
 	"context"
 	"errors"
-	moviepb "task3-http-grpc/proto"
 	domain "task3-http-grpc/internal/domain"
-
+	moviepb "task3-http-grpc/proto"
 
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
@@ -34,7 +33,7 @@ func (s *MovieServiceServer) LoadMovies(ctx context.Context, req *moviepb.LoadMo
 		if errors.Is(err, domain.ErrInvalidRange) {
 			return nil, status.Errorf(codes.InvalidArgument, "Invalid range: 'from' and 'to' must be positive integers, and 'from' must be less than or equal to 'to'")
 		}
-		
+
 		if errors.Is(err, domain.ErrNotFound) {
 			return nil, status.Errorf(codes.NotFound, "No movies found")
 		}

@@ -1,4 +1,4 @@
-package handler
+package http
 
 import (
 	"context"
@@ -8,10 +8,9 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	
+
 	"task3-http-grpc/internal/domain"
 )
-
 
 type MovieResponse struct {
 	MovieId  int    `json:"id"`
@@ -20,16 +19,14 @@ type MovieResponse struct {
 	Director string `json:"director"`
 }
 
-
 type LoadMoviesResponse struct {
-	Movie []*MovieResponse `json:"movies"`
-	Errors map[int]string     `json:"errors"`
+	Movie  []*MovieResponse `json:"movies"`
+	Errors map[int]string   `json:"errors"`
 }
 
 type ErrorResponse struct {
 	Error string `json:"message"`
 }
-
 
 type MovieHandler struct {
 	Provider domain.MovieUseCase
@@ -52,7 +49,7 @@ func toMovieResponse(movie *domain.Movie) *MovieResponse {
 		return nil
 	}
 	return &MovieResponse{
-		MovieId:       movie.MovieId,
+		MovieId:  movie.MovieId,
 		Title:    movie.Title,
 		Year:     movie.Year,
 		Director: movie.Director,
@@ -71,10 +68,10 @@ func toMovieResponse(movie *domain.Movie) *MovieResponse {
 // @Failure 504 {string} string "Request to external service timed out"
 // @Router /load-movies [get]
 func (h *MovieHandler) GetMovieFromTo(w http.ResponseWriter, r *http.Request) {
-	
+
 	fromStr := strings.TrimSpace(r.URL.Query().Get("from"))
 	toStr := strings.TrimSpace(r.URL.Query().Get("to"))
-	
+
 	if fromStr == "" || toStr == "" {
 		http.Error(w, "Missing 'from' or 'to' parameter", http.StatusBadRequest)
 		return
@@ -127,12 +124,12 @@ func (h *MovieHandler) GetMovieFromTo(w http.ResponseWriter, r *http.Request) {
 	}
 
 	h.respondJSON(w, http.StatusOK, movieResponses)
-} 
+}
 
 // @Summary Get the last movie
 // @Description Fetches the last movie from the external service.
 // @Produce json
-// @Success 200 {object} client.Response "Last movie details"
+// @Success 200 {object} MovieResponse "Last movie details"
 // @Failure 404 {string} string "No movies found"
 // @Failure 502 {object} ErrorResponse "External service error"
 // @Failure 504 {string} string "Request to external service timed out"
@@ -148,14 +145,12 @@ func (h *MovieHandler) GetLastMovie(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-
-
 		if errors.Is(err, context.DeadlineExceeded) {
 			http.Error(w, "Request to external service timed out", http.StatusGatewayTimeout)
 			return
 		}
 		h.respondJSON(w, http.StatusBadGateway, map[string]string{"error": fmt.Sprintf("Error fetching last movie: %v", err)})
-		return 
+		return
 	}
 	h.respondJSON(w, http.StatusOK, toMovieResponse(lastMovie))
 }

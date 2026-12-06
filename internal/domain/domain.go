@@ -1,8 +1,8 @@
 package domain
 
 import (
-	"errors"
 	"context"
+	"errors"
 )
 
 type Movie struct {
@@ -19,6 +19,12 @@ type MovieProvider interface {
 type MovieUseCase interface {
 	LoadMovies(ctx context.Context, from int, to int) ([]*Movie, map[int]string, error)
 	GetLastMovie(ctx context.Context) (*Movie, error)
+}
+
+type MovieRepository interface {
+	GetLastMovie(ctx context.Context) (*Movie, error)
+	GetMoviesBatch(ctx context.Context, from int, to int) ([]*Movie, error)
+	SaveMovies(ctx context.Context, movies []*Movie) error
 }
 
 var ErrNotFound = errors.New("movie not found")
