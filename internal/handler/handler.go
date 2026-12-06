@@ -9,11 +9,20 @@ import (
 	"strconv"
 	"strings"
 	
-	"task3-http-grpc/client"
+	"task3-http-grpc/internal/domain"
 )
 
+
+type MovieResponse struct {
+	MovieId  int    `json:"id"`
+	Title    string `json:"title"`
+	Year     int    `json:"year"`
+	Director string `json:"director"`
+}
+
+
 type LoadMoviesResponse struct {
-	Movies []*client.Response `json:"movies"`
+	Movie []*MovieResponse `json:"movies"`
 	Errors map[int]string     `json:"errors"`
 }
 
@@ -21,17 +30,12 @@ type ErrorResponse struct {
 	Error string `json:"message"`
 }
 
-type MovieProvider interface {
-	FetchMovie(ctx context.Context, movieId int) (*client.Response, error)
-	FetchMovieFromTo(ctx context.Context, from int, to int) ([]*client.Response, map[int]string, error)
-	FetchLastMovie(ctx context.Context) (*client.Response, error)
-}
 
 type MovieHandler struct {
-	Provider MovieProvider
+	Provider domain.MovieUseCase
 }
 
-func NewMovieHandler(provider MovieProvider) *MovieHandler {
+func NewMovieHandler(provider domain.MovieUseCase) *MovieHandler {
 	return &MovieHandler{
 		Provider: provider,
 	}
@@ -41,6 +45,18 @@ func (h *MovieHandler) respondJSON(w http.ResponseWriter, status int, data any) 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(data)
+}
+
+func toMovieResponse(movie *domain.Movie) *MovieResponse {
+	if movie == nil {
+		return nil
+	}
+	return &MovieResponse{
+		MovieId:       movie.MovieId,
+		Title:    movie.Title,
+		Year:     movie.Year,
+		Director: movie.Director,
+	}
 }
 
 // GetMovieFromTo handles the GET /load-movies endpoint to fetch movies from a specified range.
@@ -76,12 +92,7 @@ func (h *MovieHandler) GetMovieFromTo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if from <= 0 || to <= 0 || from > to {
-		http.Error(w, "Invalid range: 'from' and 'to' must be positive integers, and 'from' must be less than or equal to 'to'.", http.StatusBadRequest)
-		return
-	}
-
-	movies, _, err := h.Provider.FetchMovieFromTo(r.Context(), from, to)
+	movies, _, err := h.Provider.LoadMovies(r.Context(), from, to)
 	if err != nil {
 
 		if errors.Is(err, context.Canceled) {
@@ -92,13 +103,30 @@ func (h *MovieHandler) GetMovieFromTo(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Request to external service timed out", http.StatusGatewayTimeout)
 			return
 		}
+
+		if errors.Is(err, domain.ErrInvalidRange) {
+			http.Error(w, "Invalid range: 'from' and 'to' must be positive integers, and 'from' must be less than or equal to 'to'", http.StatusBadRequest)
+			return
+		}
+
+		if errors.Is(err, domain.ErrNotFound) {
+			http.Error(w, "No movies found", http.StatusNotFound)
+			return
+		}
+
 		http.Error(w, fmt.Sprintf("Error fetching movies: %v", err), http.StatusInternalServerError)
 		return
 	}
 	if movies == nil {
-		movies = []*client.Response{}
+		movies = []*domain.Movie{}
 	}
-	h.respondJSON(w, http.StatusOK, movies)
+
+	movieResponses := make([]*MovieResponse, len(movies))
+	for i, movie := range movies {
+		movieResponses[i] = toMovieResponse(movie)
+	}
+
+	h.respondJSON(w, http.StatusOK, movieResponses)
 } 
 
 // @Summary Get the last movie
@@ -110,12 +138,12 @@ func (h *MovieHandler) GetMovieFromTo(w http.ResponseWriter, r *http.Request) {
 // @Failure 504 {string} string "Request to external service timed out"
 // @Router /last-movie [get]
 func (h *MovieHandler) GetLastMovie(w http.ResponseWriter, r *http.Request) {
-	lastMovie, err := h.Provider.FetchLastMovie(r.Context())
+	lastMovie, err := h.Provider.GetLastMovie(r.Context())
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
 			return
 		}
-		if errors.Is(err, client.ErrNotFound) {
+		if errors.Is(err, domain.ErrNotFound) {
 			http.Error(w, "No movies found", http.StatusNotFound)
 			return
 		}
@@ -129,5 +157,5 @@ func (h *MovieHandler) GetLastMovie(w http.ResponseWriter, r *http.Request) {
 		h.respondJSON(w, http.StatusBadGateway, map[string]string{"error": fmt.Sprintf("Error fetching last movie: %v", err)})
 		return 
 	}
-	h.respondJSON(w, http.StatusOK, lastMovie)
+	h.respondJSON(w, http.StatusOK, toMovieResponse(lastMovie))
 }

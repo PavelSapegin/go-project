@@ -3,8 +3,9 @@ package grpc_server
 import (
 	"context"
 	"errors"
-	client "task3-http-grpc/client"
 	moviepb "task3-http-grpc/proto"
+	domain "task3-http-grpc/internal/domain"
+
 
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
@@ -12,7 +13,7 @@ import (
 
 type MovieServiceServer struct {
 	moviepb.UnimplementedMovieServiceServer
-	Client *client.ExternalClient
+	UseCase domain.MovieUseCase
 }
 
 func (s *MovieServiceServer) LoadMovies(ctx context.Context, req *moviepb.LoadMoviesRequest) (*moviepb.LoadMoviesResponse, error) {
@@ -20,11 +21,7 @@ func (s *MovieServiceServer) LoadMovies(ctx context.Context, req *moviepb.LoadMo
 	from := int(req.GetFrom())
 	to := int(req.GetTo())
 
-	if from <= 0 || to <= 0 || from > to {
-		return nil, status.Errorf(codes.InvalidArgument, "Invalid range: 'from' and 'to' must be positive integers, and 'from' must be less than or equal to 'to'.")
-	}
-
-	movies, errorsMap, err := s.Client.FetchMovieFromTo(ctx, from, to)
+	movies, errorsMap, err := s.UseCase.LoadMovies(ctx, from, to)
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
 			return nil, status.Errorf(codes.Canceled, "Request was canceled")
@@ -32,6 +29,14 @@ func (s *MovieServiceServer) LoadMovies(ctx context.Context, req *moviepb.LoadMo
 
 		if errors.Is(err, context.DeadlineExceeded) {
 			return nil, status.Errorf(codes.DeadlineExceeded, "Request to external service timed out")
+		}
+
+		if errors.Is(err, domain.ErrInvalidRange) {
+			return nil, status.Errorf(codes.InvalidArgument, "Invalid range: 'from' and 'to' must be positive integers, and 'from' must be less than or equal to 'to'")
+		}
+		
+		if errors.Is(err, domain.ErrNotFound) {
+			return nil, status.Errorf(codes.NotFound, "No movies found")
 		}
 
 		return nil, status.Errorf(codes.Internal, "Failed to fetch movies: %v", err)
@@ -62,14 +67,14 @@ func (s *MovieServiceServer) LoadMovies(ctx context.Context, req *moviepb.LoadMo
 }
 
 func (s *MovieServiceServer) GetLastMovie(ctx context.Context, req *moviepb.GetLastMovieRequest) (*moviepb.Movie, error) {
-	lastMovie, err := s.Client.FetchLastMovie(ctx)
+	lastMovie, err := s.UseCase.GetLastMovie(ctx)
 	if err != nil {
 
 		if errors.Is(err, context.Canceled) {
 			return nil, status.Errorf(codes.Canceled, "Request was canceled")
 		}
 
-		if errors.Is(err, client.ErrNotFound) {
+		if errors.Is(err, domain.ErrNotFound) {
 			return nil, status.Errorf(codes.NotFound, "No movies found")
 		}
 
