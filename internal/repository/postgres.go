@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	domain "task3-http-grpc/internal/domain"
 )
@@ -51,7 +51,7 @@ func (r *PostgresMovieRepository) GetMoviesBatch(ctx context.Context, from int, 
 		}
 		movies = append(movies, &movie)
 	}
-	
+
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
@@ -65,13 +65,13 @@ func (r *PostgresMovieRepository) SaveMovies(ctx context.Context, movies []*doma
 		return err
 	}
 	defer tx.Rollback(ctx)
-	
+
 	for _, movie := range movies {
 		_, err := tx.Exec(ctx, "INSERT INTO movies (id, title, year, director) VALUES ($1, $2, $3, $4) ON CONFLICT (id) DO NOTHING", movie.MovieId, movie.Title, movie.Year, movie.Director)
 		if err != nil {
 			return err
 		}
 	}
-	
+
 	return tx.Commit(ctx)
 }

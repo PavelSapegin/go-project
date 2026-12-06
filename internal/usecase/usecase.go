@@ -4,16 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
-	"sync"
 	"math"
+	"sync"
+	"time"
 
 	"task3-http-grpc/internal/domain"
 )
 
 type MovieUseCase struct {
 	MovieProvider domain.MovieProvider
-	MovieRepo domain.MovieRepository
+	MovieRepo     domain.MovieRepository
 }
 
 func (m *MovieUseCase) LoadMovies(ctx context.Context, from int, to int) ([]*domain.Movie, map[int]string, error) {
@@ -105,31 +105,31 @@ func (m *MovieUseCase) GetLastMovie(ctx context.Context) (*domain.Movie, error) 
 	return lastMovie, nil
 }
 
-func worker(ctx context.Context, wg *sync.WaitGroup,jobs <-chan int, results chan<- *domain.Movie, m *MovieUseCase, timeout int) {
+func worker(ctx context.Context, wg *sync.WaitGroup, jobs <-chan int, results chan<- *domain.Movie, m *MovieUseCase, timeout int) {
 	defer wg.Done()
 	for {
 		select {
-		case <- ctx.Done():
+		case <-ctx.Done():
 			return
 
-		case movieID, ok := <- jobs:
+		case movieID, ok := <-jobs:
 
 			if !ok {
 				return
 			}
 
-			workerCtx, workerCancel := context.WithTimeout(ctx, time.Duration(timeout) * time.Second)
+			workerCtx, workerCancel := context.WithTimeout(ctx, time.Duration(timeout)*time.Second)
 			res, err := m.MovieProvider.GetMovie(workerCtx, movieID)
 			workerCancel()
 
 			if err != nil {
 				continue
 			}
-			
+
 			select {
-			case <- ctx.Done():
+			case <-ctx.Done():
 				return
-			
+
 			case results <- res:
 			}
 		}
@@ -165,7 +165,7 @@ func (m *MovieUseCase) SynchronizeMovies(ctx context.Context) error {
 		wg.Add(1)
 		go worker(ctx, &wg, jobs, results, m, 5)
 	}
-	
+
 	go func() {
 		defer close(jobs)
 		for id := 1; id <= lastMovie.MovieId; id++ {
@@ -183,7 +183,7 @@ func (m *MovieUseCase) SynchronizeMovies(ctx context.Context) error {
 		wg.Wait()
 		close(results)
 	}()
-	
+
 	var moviesToSave []*domain.Movie
 	for movie := range results {
 		moviesToSave = append(moviesToSave, movie)

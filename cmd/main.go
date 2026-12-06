@@ -1,16 +1,16 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"log"
 	"net"
 	"net/http"
 	"os"
-	"time"
-	"context"
-	"errors"
 	"os/signal"
 	"sync"
 	"syscall"
+	"time"
 
 	_ "task3-http-grpc/docs"
 	moviepb "task3-http-grpc/proto"
@@ -22,12 +22,12 @@ import (
 
 	"task3-http-grpc/internal/adapter"
 	httphandler "task3-http-grpc/internal/handler/http"
-	"task3-http-grpc/internal/usecase"
 	"task3-http-grpc/internal/repository"
-	
+	"task3-http-grpc/internal/usecase"
+
 	pgxpool "github.com/jackc/pgx/v5/pgxpool"
 	stdlib "github.com/jackc/pgx/v5/stdlib"
-    goose "github.com/pressly/goose/v3"
+	goose "github.com/pressly/goose/v3"
 )
 
 // @title Movie API
@@ -81,7 +81,6 @@ func main() {
 	if err := goose.Up(sqlDB, "migrations"); err != nil {
 		log.Fatalf("failed to apply migrations %v", err)
 	}
-
 
 	// Initialize the external client, use case, and repository
 	exClient := adapter.NewExternalClient(standURL, 15*time.Second)

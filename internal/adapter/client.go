@@ -6,10 +6,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"time"
 	"task3-http-grpc/internal/domain"
+	"time"
 )
-
 
 type Response struct {
 	MovieId  int    `json:"id"`
@@ -69,6 +68,3 @@ func (c *ExternalClient) GetMovie(ctx context.Context, movieId int) (*domain.Mov
 		Director: movie.Director,
 	}, nil
 }
-
-
-
