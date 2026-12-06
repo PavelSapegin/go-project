@@ -1,4 +1,4 @@
-package repository
+package adapter
 import (
 	"context"
 	domain "task3-http-grpc/internal/domain"

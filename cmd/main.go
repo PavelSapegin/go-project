@@ -23,7 +23,6 @@ import (
 
 	"task3-http-grpc/internal/adapter"
 	httphandler "task3-http-grpc/internal/handler/http"
-	"task3-http-grpc/internal/repository"
 	"task3-http-grpc/internal/usecase"
 
 	pgxpool "github.com/jackc/pgx/v5/pgxpool"
@@ -131,8 +130,8 @@ func main() {
 	}
 	// Initialize the external client, use case, and repository
 	exClient := adapter.NewExternalClient(standURL, 15*time.Second)
-	redisRepo := repository.NewRedisMovieRepository(rdb)
-	useCase := usecase.MovieUseCase{MovieProvider: exClient, MovieRepo: repository.NewPostgresMovieRepository(pool), SearchIndex: redisRepo, SearchCache: redisRepo}
+	redisRepo := adapter.NewRedisMovieRepository(rdb)
+	useCase := usecase.MovieUseCase{MovieProvider: exClient, MovieRepo: adapter.NewPostgresMovieRepository(pool), SearchIndex: redisRepo, SearchCache: redisRepo}
 
 	syncCtx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
