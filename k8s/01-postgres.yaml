@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  labels: {app: catalog-postgres}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: catalog-postgres}
+  template:
+    metadata:
+      labels: {app: catalog-postgres}
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              valueFrom: {secretKeyRef: {name: catalog-secret, key: POSTGRES_USER}}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: catalog-secret, key: POSTGRES_PASSWORD}}
+            - name: POSTGRES_DB
+              valueFrom: {secretKeyRef: {name: catalog-secret, key: POSTGRES_DB}}
+
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-d", "postgres"]
+            initialDelaySeconds: 5
+            periodSeconds: 3
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-d", "postgres"]
+            initialDelaySeconds: 15
+            periodSeconds: 10
+
+          resources:
+            requests: { cpu: "100m", memory: "128Mi"}
+            limits: {cpu: "500m", memory: "256Mi"}
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-postgres
+spec:
+  selector: {app: catalog-postgres}
+  ports:
+    - port: 5432
+      targetPort: 5432
+
