@@ -10,15 +10,14 @@ import (
 	"task3-http-grpc/internal/domain"
 )
 
-
-func strPtr(s string) *string { return &s }
-func intPtr(i int) *int { return &i }
+func strPtr(s string) *string     { return &s }
+func intPtr(i int) *int           { return &i }
 func floatPtr(f float64) *float64 { return &f }
 
 type fakeProvider struct {
 	movies map[int]*domain.Movie
 	mu     sync.Mutex
-	errs map[int]error
+	errs   map[int]error
 }
 
 func (f *fakeProvider) GetMovie(ctx context.Context, movieId int) (*domain.Movie, error) {
@@ -40,19 +39,19 @@ func (f *fakeProvider) GetMovie(ctx context.Context, movieId int) (*domain.Movie
 }
 
 type fakeRepo struct {
-	mu    sync.Mutex
-	lastMovie *domain.Movie
-	lastErr   error
-	batchMovies []*domain.Movie
-	batchErr error
-	savedMovies []*domain.Movie
-	saveErr error
-	allMovies []*domain.Movie
-	allErr error
-	byIDsMovies []*domain.Movie
-	byIDsErr error
+	mu           sync.Mutex
+	lastMovie    *domain.Movie
+	lastErr      error
+	batchMovies  []*domain.Movie
+	batchErr     error
+	savedMovies  []*domain.Movie
+	saveErr      error
+	allMovies    []*domain.Movie
+	allErr       error
+	byIDsMovies  []*domain.Movie
+	byIDsErr     error
 	requestedIDs []int
-}	
+}
 
 func (f *fakeRepo) GetLastMovie(ctx context.Context) (*domain.Movie, error) {
 	return f.lastMovie, f.lastErr
@@ -82,8 +81,8 @@ func (f *fakeRepo) GetMovieByIDs(ctx context.Context, moviesIDs []int) ([]*domai
 }
 
 type fakeSearchIndex struct {
-	indexed []*domain.Movie
-	indexErr error
+	indexed   []*domain.Movie
+	indexErr  error
 	searchIDs []int
 	searchErr error
 	lastWords []string
@@ -103,11 +102,11 @@ func (f *fakeSearchIndex) SearchIDsByWords(ctx context.Context, keywords []strin
 }
 
 type fakeSearchCache struct {
-	data map[string][]*domain.Movie
-	getErr error
-	saveErr error
+	data     map[string][]*domain.Movie
+	getErr   error
+	saveErr  error
 	cleanErr error
-	cleaned bool
+	cleaned  bool
 	savedTTL time.Duration
 	savedKey string
 }
@@ -165,12 +164,12 @@ func TestLoadMovies(t *testing.T) {
 			},
 		}
 		got, errs, err := uc.LoadMovies(context.Background(), 1, 2)
-		if err != nil  || errs != nil  || len(got) != 1 {
+		if err != nil || errs != nil || len(got) != 1 {
 			t.Fatalf("unexpected result: got=%v errs=%v err=%v", got, errs, err)
 		}
 	})
 
-	t.Run("repo error", func (t *testing.T)   {
+	t.Run("repo error", func(t *testing.T) {
 		uc := &MovieUseCase{
 			MovieRepo: &fakeRepo{
 				batchErr: errors.New("db down"),
@@ -214,7 +213,7 @@ func TestSynchronizeMovies(t *testing.T) {
 					DurationMinutes: intPtr(167),
 					WikidataID:      strPtr("Q125772"),
 					PosterImageURL:  strPtr("https://example.com/solaris.jpg"),
-					Rating:         floatPtr(8.5),
+					Rating:          floatPtr(8.5),
 				},
 				2: {MovieId: 2, Title: "Stalker", Year: 1979, Director: "Andrei Tarkovsky"},
 				3: {MovieId: 3, Title: "Mirror", Year: 1975, Director: "Andrei Tarkovsky"},

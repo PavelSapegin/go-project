@@ -97,7 +97,7 @@ func TestRedisMovieRepository_CacheAndClean(t *testing.T) {
 			Year:     1972,
 			Director: "Andrei Tarkovsky",
 			Genre:    &genre,
-			Rating:  &rating,
+			Rating:   &rating,
 		},
 	}
 

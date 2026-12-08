@@ -56,7 +56,7 @@ func loadConfig() config {
 	}
 }
 
-func waitForReady(ctx context.Context, interval time.Duration ,check func(context.Context) error) error {
+func waitForReady(ctx context.Context, interval time.Duration, check func(context.Context) error) error {
 	tryCheck := func() error {
 		attemptCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 		defer cancel()
@@ -67,7 +67,7 @@ func waitForReady(ctx context.Context, interval time.Duration ,check func(contex
 	if err == nil {
 		return nil
 	}
-	
+
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
@@ -142,7 +142,6 @@ func serve(ctx context.Context, httpServer *http.Server, grpcServer *grpc.Server
 
 }
 
-
 // @title Movie API
 // @version 1.0
 // @description This is a sample server for a movie API.
@@ -150,7 +149,7 @@ func serve(ctx context.Context, httpServer *http.Server, grpcServer *grpc.Server
 func main() {
 
 	cfg := loadConfig()
-	
+
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
@@ -180,7 +179,7 @@ func main() {
 		DB:   0,
 	})
 	defer rdb.Close()
-	
+
 	if err := waitForReady(ctx, 2*time.Second, func(ctx context.Context) error {
 		return rdb.Ping(ctx).Err()
 	}); err != nil {
@@ -192,7 +191,7 @@ func main() {
 	useCase := usecase.MovieUseCase{
 		MovieProvider: exClient,
 		MovieRepo:     adapter.NewPostgresMovieRepository(pool),
-		SearchIndex:    redisRepo,
+		SearchIndex:   redisRepo,
 		SearchCache:   redisRepo,
 	}
 
@@ -229,8 +228,8 @@ func main() {
 
 	movieHandler := httphandler.NewMovieHandler(&useCase)
 	httpServer := &http.Server{
-		Addr:    cfg.HTTPAddr,
-		Handler: newHTTPMux(movieHandler),
+		Addr:         cfg.HTTPAddr,
+		Handler:      newHTTPMux(movieHandler),
 		ReadTimeout:  5 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  120 * time.Second,

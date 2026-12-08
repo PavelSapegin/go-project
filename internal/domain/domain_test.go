@@ -7,9 +7,9 @@ import (
 
 func TestTokenize(t *testing.T) {
 	tests := []struct {
-		name     string
-		text    string
-		want	 []string
+		name string
+		text string
+		want []string
 	}{
 		{
 			name: "latin title and case folding",
@@ -40,5 +40,5 @@ func TestTokenize(t *testing.T) {
 				t.Errorf("Tokenize() = %v, want %v", got, tt.want)
 			}
 		})
-}
+	}
 }

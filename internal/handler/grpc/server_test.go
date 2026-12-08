@@ -74,7 +74,6 @@ func TestMovieServiceServer_GRPCRoundtrip(t *testing.T) {
 		lastMovie:  &domain.Movie{MovieId: 10, Title: "Stalker", Year: 1979, Director: "Andrei Tarkovsky"},
 	}
 
-	// Без интерцептора
 	client := startBufconnServer(t, uc)
 	resp, err := client.LoadMovies(context.Background(), &moviepb.LoadMoviesRequest{From: 1, To: 2})
 	if err != nil {
@@ -96,7 +95,6 @@ func TestMovieServiceServer_GRPCRoundtrip(t *testing.T) {
 		t.Fatalf("unexpected last movie: %+v", last)
 	}
 
-	// С UnaryInterceptor (покрывает ветку interceptor != nil в сгенерированном коде)
 	passthrough := func(ctx context.Context, req any, _ *gogrpc.UnaryServerInfo, handler gogrpc.UnaryHandler) (any, error) {
 		return handler(ctx, req)
 	}

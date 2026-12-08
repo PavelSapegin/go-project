@@ -149,7 +149,6 @@ func (m *MovieUseCase) SynchronizeMovies(ctx context.Context) error {
 		return fmt.Errorf("Couldn't get last movie: %w", err)
 	}
 
-
 	jobs := make(chan int)
 	results := make(chan *domain.Movie)
 
@@ -224,7 +223,7 @@ func (m *MovieUseCase) SearchMovies(ctx context.Context, query string) ([]*domai
 	}
 
 	keywords := domain.Tokenize(trimmedQuery)
-	
+
 	if len(keywords) == 0 {
 		return []*domain.Movie{}, domain.ErrEmptyQuery
 	}
@@ -238,7 +237,7 @@ func (m *MovieUseCase) SearchMovies(ctx context.Context, query string) ([]*domai
 	if err != nil {
 		return nil, fmt.Errorf("Couldn't get movies by IDs: %w", err)
 	}
-	
+
 	if err := m.SearchCache.SaveSearchResult(ctx, cacheKey, resultMovies, time.Hour); err != nil {
 		return nil, fmt.Errorf("Couldn't save search result to cache: %w", err)
 	}
