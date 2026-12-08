@@ -20,27 +20,27 @@ func parseTemplates() *template.Template {
 }
 
 type movieView struct {
-	MovieId int
-	Title string
-	Year int
-	Director string
-	Genre string
-	Duration string
+	MovieId        int
+	Title          string
+	Year           int
+	Director       string
+	Genre          string
+	Duration       string
 	WikidataID     string
 	PosterImageURL string
-	Rating string
+	Rating         string
 }
 
 type resultsPageData struct {
-	Query string
-	Movies  []movieView
+	Query  string
+	Movies []movieView
 }
 
 func toMovieView(movie *domain.Movie) movieView {
 	view := movieView{
-		MovieId: movie.MovieId,
-		Title: movie.Title,
-		Year: movie.Year,
+		MovieId:  movie.MovieId,
+		Title:    movie.Title,
+		Year:     movie.Year,
 		Director: movie.Director,
 	}
 	if movie.Genre != nil {
@@ -49,8 +49,8 @@ func toMovieView(movie *domain.Movie) movieView {
 	if movie.DurationMinutes != nil {
 		view.Duration = fmt.Sprintf("%d minutes", *movie.DurationMinutes)
 	}
-	if movie.WikiDataID != nil {
-		view.WikidataID = *movie.WikiDataID
+	if movie.WikidataID != nil {
+		view.WikidataID = *movie.WikidataID
 	}
 	if movie.PosterImageURL != nil {
 		view.PosterImageURL = *movie.PosterImageURL
@@ -84,7 +84,7 @@ func (h *MovieHandler) SearchResultsPage(w http.ResponseWriter, r *http.Request)
 			return
 		}
 		if errors.Is(err, domain.ErrEmptyQuery) {
-			http.Redirect(w,r,"/", http.StatusSeeOther)
+			http.Redirect(w, r, "/", http.StatusSeeOther)
 		}
 		http.Error(w, fmt.Sprintf("Error searhing movies: %v", err), http.StatusInternalServerError)
 		return

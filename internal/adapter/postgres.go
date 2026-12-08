@@ -5,31 +5,37 @@ import (
 	"errors"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	domain "task3-http-grpc/internal/domain"
 )
 
 const movieColumns = "id, title, year, director, genre, duration_minutes, wikidata_id, poster_image_url, rating"
-type PostgresMovieRepository struct {
-	pool *pgxpool.Pool
+
+type pgxPool interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	Begin(ctx context.Context) (pgx.Tx, error)
 }
 
-func NewPostgresMovieRepository(pool *pgxpool.Pool) *PostgresMovieRepository {
+type PostgresMovieRepository struct {
+	pool pgxPool
+}
+
+func NewPostgresMovieRepository(pool pgxPool) *PostgresMovieRepository {
 	return &PostgresMovieRepository{pool: pool}
 }
 
 func scanMovie(row pgx.Row) (*domain.Movie, error) {
 	var movie domain.Movie
-	err := row.Scan(&movie.MovieId, 
-		&movie.Title, 
-		&movie.Year, 
-		&movie.Director, 
-		&movie.Genre, 
+	err := row.Scan(&movie.MovieId,
+		&movie.Title,
+		&movie.Year,
+		&movie.Director,
+		&movie.Genre,
 		&movie.DurationMinutes,
-		&movie.WikiDataID, 
+		&movie.WikidataID,
 		&movie.PosterImageURL,
-		 &movie.Rating)
+		&movie.Rating)
 	if err != nil {
 		return nil, err
 	}
@@ -52,7 +58,7 @@ func scanMovies(rows pgx.Rows) ([]*domain.Movie, error) {
 }
 
 func (r *PostgresMovieRepository) GetLastMovie(ctx context.Context) (*domain.Movie, error) {
-	row := r.pool.QueryRow(ctx, "SELECT " + movieColumns + " FROM movies ORDER BY id DESC LIMIT 1")
+	row := r.pool.QueryRow(ctx, "SELECT "+movieColumns+" FROM movies ORDER BY id DESC LIMIT 1")
 	movie, err := scanMovie(row)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -64,7 +70,7 @@ func (r *PostgresMovieRepository) GetLastMovie(ctx context.Context) (*domain.Mov
 }
 
 func (r *PostgresMovieRepository) GetMoviesBatch(ctx context.Context, from int, to int) ([]*domain.Movie, error) {
-	rows, err := r.pool.Query(ctx, "SELECT " + movieColumns + " FROM movies WHERE id BETWEEN $1 AND $2 ORDER BY id", from, to)
+	rows, err := r.pool.Query(ctx, "SELECT "+movieColumns+" FROM movies WHERE id BETWEEN $1 AND $2 ORDER BY id", from, to)
 	if err != nil {
 		return nil, err
 	}
@@ -112,16 +118,16 @@ func (r *PostgresMovieRepository) SaveMovies(ctx context.Context, movies []*doma
 	`
 	for _, movie := range movies {
 		_, err := tx.Exec(ctx, upsertQuery,
-			 movie.MovieId, 
-			 movie.Title, 
-			 movie.Year, 
-			 movie.Director, 
-			 movie.Genre, 
-			 movie.DurationMinutes, 
-			 movie.WikiDataID, 
-			 movie.PosterImageURL, 
-			 movie.Rating)
-			 
+			movie.MovieId,
+			movie.Title,
+			movie.Year,
+			movie.Director,
+			movie.Genre,
+			movie.DurationMinutes,
+			movie.WikidataID,
+			movie.PosterImageURL,
+			movie.Rating)
+
 		if err != nil {
 			return err
 		}
@@ -131,12 +137,12 @@ func (r *PostgresMovieRepository) SaveMovies(ctx context.Context, movies []*doma
 }
 
 func (r *PostgresMovieRepository) GetAllMovies(ctx context.Context) ([]*domain.Movie, error) {
-	rows, err := r.pool.Query(ctx, "SELECT " + movieColumns + " FROM movies ORDER BY id")
+	rows, err := r.pool.Query(ctx, "SELECT "+movieColumns+" FROM movies ORDER BY id")
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	
+
 	movies, err := scanMovies(rows)
 	if err != nil {
 		return nil, err
@@ -150,7 +156,7 @@ func (r *PostgresMovieRepository) GetMovieByIDs(ctx context.Context, movieIDs []
 		return movies, nil
 	}
 
-	rows, err := r.pool.Query(ctx, "SELECT " + movieColumns + " FROM movies WHERE id = ANY($1) ORDER BY id", movieIDs)
+	rows, err := r.pool.Query(ctx, "SELECT "+movieColumns+" FROM movies WHERE id = ANY($1) ORDER BY id", movieIDs)
 	if err != nil {
 		return nil, err
 	}

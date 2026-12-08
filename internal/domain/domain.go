@@ -9,15 +9,15 @@ import (
 )
 
 type Movie struct {
-	MovieId  int
-	Title    string
-	Year     int
-	Director string
-	Genre    *string
+	MovieId         int
+	Title           string
+	Year            int
+	Director        string
+	Genre           *string
 	DurationMinutes *int
-	WikiDataID *string
-	PosterImageURL *string
-	Rating *float64
+	WikidataID      *string
+	PosterImageURL  *string
+	Rating          *float64
 }
 
 type MovieProvider interface {
@@ -48,14 +48,14 @@ type SearchCache interface {
 	SaveSearchResult(ctx context.Context, key string, movies []*Movie, ttl time.Duration) error
 	CleanCache(ctx context.Context) error
 }
+
 var ErrNotFound = errors.New("movie not found")
 var ErrInvalidRange = errors.New("invalid range: 'from' and 'to' must be positive integers, and 'from' must be less than or equal to 'to'")
 var ErrEmptyQuery = errors.New("search query cannot be empty")
 var ErrCacheMiss = errors.New("cache miss: no movies found for the given word")
 
-
 func Tokenize(text string) []string {
 	textLower := strings.ToLower(text)
-	words := strings.FieldsFunc(textLower, func(r rune) bool {return !unicode.IsLetter(r) && !unicode.IsDigit(r)})
+	words := strings.FieldsFunc(textLower, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
 	return words
 }

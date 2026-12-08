@@ -31,6 +31,31 @@ import (
 	redis "github.com/redis/go-redis/v9"
 )
 
+type config struct {
+	HTTPAddr    string
+	GRPCAddr    string
+	DatabaseURL string
+	RedisAddr   string
+	StandURL    string
+}
+
+func getEnvOrDefault(key, fallback string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return fallback
+}
+
+func loadConfig() config {
+	return config{
+		HTTPAddr:    getEnvOrDefault("HTTP_ADDR", ":8080"),
+		GRPCAddr:    getEnvOrDefault("GRPC_ADDR", ":50051"),
+		DatabaseURL: getEnvOrDefault("DATABASE_URL", "postgres://postgres:password@localhost:5432/postgres?sslmode=disable"),
+		RedisAddr:   getEnvOrDefault("REDIS_ADDR", "localhost:6379"),
+		StandURL:    getEnvOrDefault("MOVIE_BASE_URL", "https://homeworksite.site"),
+	}
+}
+
 func waitForReady(ctx context.Context, interval time.Duration ,check func(context.Context) error) error {
 	tryCheck := func() error {
 		attemptCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
@@ -59,6 +84,64 @@ func waitForReady(ctx context.Context, interval time.Duration ,check func(contex
 	}
 }
 
+func newHTTPMux(movieHandler *httphandler.MovieHandler) *http.ServeMux {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{$}", movieHandler.SearchPage)
+	mux.HandleFunc("GET /results", movieHandler.SearchResultsPage)
+	mux.HandleFunc("GET /load-movies", movieHandler.GetMovieFromTo)
+	mux.HandleFunc("GET /last-movie", movieHandler.GetLastMovie)
+	mux.HandleFunc("GET /swagger/", httpSwagger.Handler())
+	mux.HandleFunc("GET /search", movieHandler.SearchMovies)
+	return mux
+}
+
+func serve(ctx context.Context, httpServer *http.Server, grpcServer *grpc.Server, httpLis net.Listener, grpcLis net.Listener) error {
+	serveCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	errCh := make(chan error, 2)
+	var wg sync.WaitGroup
+
+	wg.Go(func() {
+		log.Printf("Starting gRPC server on %s", grpcLis.Addr())
+		if err := grpcServer.Serve(grpcLis); err != nil {
+			errCh <- fmt.Errorf("failed to serve gRPC: %w", err)
+			cancel()
+		}
+	})
+
+	wg.Go(func() {
+		log.Printf("Starting HTTP server on %s", httpLis.Addr())
+		if err := httpServer.Serve(httpLis); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			errCh <- fmt.Errorf("failed to serve HTTP: %w", err)
+			cancel()
+		}
+	})
+
+	<-serveCtx.Done()
+	log.Println("Shutting down servers...")
+
+	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer shutdownCancel()
+
+	if err := httpServer.Shutdown(shutdownCtx); err != nil {
+		log.Printf("HTTP server shutdown error: %v", err)
+	}
+	grpcServer.GracefulStop()
+
+	wg.Wait()
+	close(errCh)
+
+	for err := range errCh {
+		if err != nil {
+			return err
+		}
+	}
+	log.Println("Servers stopped gracefully.")
+	return nil
+
+}
+
 
 // @title Movie API
 // @version 1.0
@@ -66,80 +149,62 @@ func waitForReady(ctx context.Context, interval time.Duration ,check func(contex
 // @termsOfService http://swagger.io/terms/
 func main() {
 
-	// Load environment variables
-	standURL := os.Getenv("MOVIE_BASE_URL")
-	if standURL == "" {
-		standURL = "https://homeworksite.site"
-	}
-
-	serverAddr := os.Getenv("HTTP_ADDR")
-	if serverAddr == "" {
-		serverAddr = ":8080"
-	}
-
-	grpcAddr := os.Getenv("GRPC_ADDR")
-	if grpcAddr == "" {
-		grpcAddr = ":50051"
-	}
-
-	dbURL := os.Getenv("DATABASE_URL")
-	if dbURL == "" {
-		dbURL = "postgres://postgres:password@localhost:5432/postgres?sslmode=disable"
-	}
-
-	redisAddr := os.Getenv("REDIS_ADDR")
-	if redisAddr == "" {
-		redisAddr = "localhost:6379"
-	}
-
+	cfg := loadConfig()
+	
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-
 	defer cancel()
 
-	// Create a new database connection pool
-	pool, err_pgx := pgxpool.New(ctx, dbURL)
-	if err_pgx != nil {
-		log.Fatalf("failed to create database pool: %v", err_pgx)
+	pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
+	if err != nil {
+		log.Fatalf("Failed to connect to database: %v", err)
 	}
 	defer pool.Close()
 
-	if err := waitForReady(ctx, 1*time.Second, pool.Ping); err != nil {
-		log.Fatalf("failed to wait for database to be ready: %v", err)
+	if err := waitForReady(ctx, 2*time.Second, pool.Ping); err != nil {
+		log.Fatalf("Database not ready: %v", err)
 	}
 
 	sqlDB := stdlib.OpenDBFromPool(pool)
+	defer sqlDB.Close()
+
 	if err := goose.SetDialect("postgres"); err != nil {
-		log.Fatalf("failed to open DB from pool %v", err)
+		log.Fatalf("Failed to set goose dialect: %v", err)
 	}
 
 	if err := goose.Up(sqlDB, "migrations"); err != nil {
-		log.Fatalf("failed to apply migrations %v", err)
+		log.Fatalf("Failed to run migrations: %v", err)
 	}
 
 	rdb := redis.NewClient(&redis.Options{
-		Addr:     redisAddr,
-		Password: "", // no password set
-		DB:       0,  // use default DB
+		Addr: cfg.RedisAddr,
+		DB:   0,
 	})
 	defer rdb.Close()
-
-	if err := waitForReady(ctx, 1*time.Second, func(ctx context.Context) error {
+	
+	if err := waitForReady(ctx, 2*time.Second, func(ctx context.Context) error {
 		return rdb.Ping(ctx).Err()
 	}); err != nil {
-		log.Fatalf("failed to wait for Redis to be ready: %v", err)
+		log.Fatalf("Redis not ready: %v", err)
 	}
-	// Initialize the external client, use case, and repository
-	exClient := adapter.NewExternalClient(standURL, 15*time.Second)
-	redisRepo := adapter.NewRedisMovieRepository(rdb)
-	useCase := usecase.MovieUseCase{MovieProvider: exClient, MovieRepo: adapter.NewPostgresMovieRepository(pool), SearchIndex: redisRepo, SearchCache: redisRepo}
 
-	syncCtx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
-	defer cancel()
+	exClient := adapter.NewExternalClient(cfg.StandURL, 15*time.Second)
+	redisRepo := adapter.NewRedisMovieRepository(rdb)
+	useCase := usecase.MovieUseCase{
+		MovieProvider: exClient,
+		MovieRepo:     adapter.NewPostgresMovieRepository(pool),
+		SearchIndex:    redisRepo,
+		SearchCache:   redisRepo,
+	}
+
+	syncCtx, syncCancel := context.WithTimeout(context.Background(), 15*time.Minute)
+	defer syncCancel()
+
 	log.Println("Starting movie synchronization...")
 	if err := useCase.SynchronizeMovies(syncCtx); err != nil {
 		log.Fatalf("failed to synchronize movies: %v", err)
 	}
 	log.Println("Movie synchronization completed.")
+
 	log.Println("Starting search index rebuild...")
 	if err := useCase.RebuildSearchIndex(syncCtx); err != nil {
 		log.Fatalf("failed to rebuild search index: %v", err)
@@ -149,67 +214,30 @@ func main() {
 	appCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	lis, err := net.Listen("tcp", grpcAddr)
+	httpLis, err := net.Listen("tcp", cfg.HTTPAddr)
 	if err != nil {
-		log.Fatalf("failed to listen: %v", err)
+		log.Fatalf("failed to listen on HTTP address: %v", err)
+	}
+
+	grpcLis, err := net.Listen("tcp", cfg.GRPCAddr)
+	if err != nil {
+		log.Fatalf("failed to listen on gRPC address: %v", err)
 	}
 
 	grpcServer := grpc.NewServer()
 	moviepb.RegisterMovieServiceServer(grpcServer, &grpchandler.MovieServiceServer{UseCase: &useCase})
 
 	movieHandler := httphandler.NewMovieHandler(&useCase)
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", movieHandler.SearchPage)
-	mux.HandleFunc("GET /results", movieHandler.SearchResultsPage)
-	mux.HandleFunc("GET /load-movies", movieHandler.GetMovieFromTo)
-	mux.HandleFunc("GET /last-movie", movieHandler.GetLastMovie)
-	mux.HandleFunc("GET /swagger/", httpSwagger.Handler())
-	mux.HandleFunc("GET /search", movieHandler.SearchMovies)
-
 	httpServer := &http.Server{
-		Addr:         serverAddr,
-		Handler:      mux,
+		Addr:    cfg.HTTPAddr,
+		Handler: newHTTPMux(movieHandler),
 		ReadTimeout:  5 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  120 * time.Second,
 	}
 
-	var wg sync.WaitGroup
-	wg.Add(1)
-
-	wg.Go(func() {
-		defer wg.Done()
-		log.Printf("Starting gRPC server on %s", grpcAddr)
-		if err := grpcServer.Serve(lis); err != nil {
-			log.Fatalf("failed to serve gRPC: %v", err)
-			stop()
-		}
-	})
-
-	wg.Add(1)
-	wg.Go(func() {
-		defer wg.Done()
-		log.Printf("Starting HTTP server on %s", serverAddr)
-		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Fatalf("failed to serve HTTP: %v", err)
-			stop()
-		}
-	})
-
-	<-appCtx.Done()
-
-	log.Println("Shutting down servers...")
-
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	if err := httpServer.Shutdown(shutdownCtx); err != nil {
-		log.Printf("HTTP server shutdown error: %v", err)
+	if err := serve(appCtx, httpServer, grpcServer, httpLis, grpcLis); err != nil {
+		log.Fatalf("Server error: %v", err)
 	}
 
-	grpcServer.GracefulStop()
-
-	wg.Wait()
-	log.Println("Servers stopped gracefully.")
 }

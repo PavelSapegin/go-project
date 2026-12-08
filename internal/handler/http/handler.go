@@ -5,24 +5,24 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html/template"
 	"net/http"
 	"strconv"
 	"strings"
-	"html/template"
 
 	"task3-http-grpc/internal/domain"
 )
 
 type MovieResponse struct {
-	MovieId  int    `json:"id"`
-	Title    string `json:"title"`
-	Year     int    `json:"year"`
-	Director string `json:"director"`
-	Genre    *string `json:"genre,omitempty"`
-	DurationMinutes *int `json:"duration_minutes,omitempty"`
-	WikiDataID *string `json:"wikidata_id,omitempty"`
-	PosterImageURL *string `json:"poster_image_url,omitempty"`
-	Rating *float64 `json:"rating,omitempty"`
+	MovieId         int      `json:"id"`
+	Title           string   `json:"title"`
+	Year            int      `json:"year"`
+	Director        string   `json:"director"`
+	Genre           *string  `json:"genre,omitempty"`
+	DurationMinutes *int     `json:"duration_minutes,omitempty"`
+	WikiDataID      *string  `json:"wikidata_id,omitempty"`
+	PosterImageURL  *string  `json:"poster_image_url,omitempty"`
+	Rating          *float64 `json:"rating,omitempty"`
 }
 
 type LoadMoviesResponse struct {
@@ -35,13 +35,13 @@ type ErrorResponse struct {
 }
 
 type MovieHandler struct {
-	Provider domain.MovieUseCase
+	Provider  domain.MovieUseCase
 	templates *template.Template
 }
 
 func NewMovieHandler(provider domain.MovieUseCase) *MovieHandler {
 	return &MovieHandler{
-		Provider: provider,
+		Provider:  provider,
 		templates: parseTemplates(),
 	}
 }
@@ -57,15 +57,15 @@ func toMovieResponse(movie *domain.Movie) *MovieResponse {
 		return nil
 	}
 	return &MovieResponse{
-		MovieId:  movie.MovieId,
-		Title:    movie.Title,
-		Year:     movie.Year,
-		Director: movie.Director,
-		Genre:    movie.Genre,
+		MovieId:         movie.MovieId,
+		Title:           movie.Title,
+		Year:            movie.Year,
+		Director:        movie.Director,
+		Genre:           movie.Genre,
 		DurationMinutes: movie.DurationMinutes,
-		WikiDataID: movie.WikiDataID,
-		PosterImageURL: movie.PosterImageURL,
-		Rating: movie.Rating,
+		WikiDataID:      movie.WikidataID,
+		PosterImageURL:  movie.PosterImageURL,
+		Rating:          movie.Rating,
 	}
 }
 
