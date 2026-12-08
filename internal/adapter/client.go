@@ -15,6 +15,11 @@ type Response struct {
 	Title    string `json:"title"`
 	Year     int    `json:"year"`
 	Director string `json:"director"`
+	Genre    *string `json:"genre"`
+	DurationMinutes *int `json:"duration_minutes"`
+	WikiDataID *string `json:"wikidata_id"`
+	PosterImageURL *string `json:"poster_image_url"`
+	Rating *float64 `json:"rating"`
 }
 
 type ExternalClient struct {
@@ -66,5 +71,10 @@ func (c *ExternalClient) GetMovie(ctx context.Context, movieId int) (*domain.Mov
 		Title:    movie.Title,
 		Year:     movie.Year,
 		Director: movie.Director,
+		Genre:    movie.Genre,
+		DurationMinutes: movie.DurationMinutes,
+		WikiDataID: movie.WikiDataID,
+		PosterImageURL: movie.PosterImageURL,
+		Rating: movie.Rating,
 	}, nil
 }

@@ -17,6 +17,11 @@ type MovieResponse struct {
 	Title    string `json:"title"`
 	Year     int    `json:"year"`
 	Director string `json:"director"`
+	Genre    *string `json:"genre,omitempty"`
+	DurationMinutes *int `json:"duration_minutes,omitempty"`
+	WikiDataID *string `json:"wikidata_id,omitempty"`
+	PosterImageURL *string `json:"poster_image_url,omitempty"`
+	Rating *float64 `json:"rating,omitempty"`
 }
 
 type LoadMoviesResponse struct {
@@ -53,6 +58,11 @@ func toMovieResponse(movie *domain.Movie) *MovieResponse {
 		Title:    movie.Title,
 		Year:     movie.Year,
 		Director: movie.Director,
+		Genre:    movie.Genre,
+		DurationMinutes: movie.DurationMinutes,
+		WikiDataID: movie.WikiDataID,
+		PosterImageURL: movie.PosterImageURL,
+		Rating: movie.Rating,
 	}
 }
 

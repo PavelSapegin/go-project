@@ -149,15 +149,6 @@ func (m *MovieUseCase) SynchronizeMovies(ctx context.Context) error {
 		return fmt.Errorf("Couldn't get last movie: %w", err)
 	}
 
-	existingMovies, err := m.MovieRepo.GetMoviesBatch(ctx, 1, lastMovie.MovieId)
-	if err != nil {
-		return fmt.Errorf("Couldn't get existing movies from repository: %w", err)
-	}
-
-	existingMovieMap := make(map[int]struct{}, len(existingMovies))
-	for _, movie := range existingMovies {
-		existingMovieMap[movie.MovieId] = struct{}{}
-	}
 
 	jobs := make(chan int)
 	results := make(chan *domain.Movie)
@@ -172,12 +163,10 @@ func (m *MovieUseCase) SynchronizeMovies(ctx context.Context) error {
 	go func() {
 		defer close(jobs)
 		for id := 1; id <= lastMovie.MovieId; id++ {
-			if _, exists := existingMovieMap[id]; !exists {
-				select {
-				case <-ctx.Done():
-					return
-				case jobs <- id:
-				}
+			select {
+			case <-ctx.Done():
+				return
+			case jobs <- id:
 			}
 		}
 	}()

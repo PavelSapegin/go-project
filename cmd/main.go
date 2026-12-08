@@ -133,7 +133,7 @@ func main() {
 	redisRepo := adapter.NewRedisMovieRepository(rdb)
 	useCase := usecase.MovieUseCase{MovieProvider: exClient, MovieRepo: adapter.NewPostgresMovieRepository(pool), SearchIndex: redisRepo, SearchCache: redisRepo}
 
-	syncCtx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	syncCtx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 	defer cancel()
 	log.Println("Starting movie synchronization...")
 	if err := useCase.SynchronizeMovies(syncCtx); err != nil {

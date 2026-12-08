@@ -13,6 +13,11 @@ type Movie struct {
 	Title    string
 	Year     int
 	Director string
+	Genre    *string
+	DurationMinutes *int
+	WikiDataID *string
+	PosterImageURL *string
+	Rating *float64
 }
 
 type MovieProvider interface {
