@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Результаты поиска: {{.Query}}</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            padding: 32px 20px;
+        }
+        .container {
+            max-width: 960px;
+            margin: 0 auto;
+        }
+        header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .brand {
+            color: #f8fafc;
+            text-decoration: none;
+            font-size: 22px;
+            font-weight: 700;
+        }
+        form {
+            display: flex;
+            gap: 8px;
+            flex: 1;
+            max-width: 480px;
+        }
+        input[type="text"] {
+            flex: 1;
+            padding: 10px 14px;
+            border-radius: 8px;
+            border: 1px solid #475569;
+            background: #1e293b;
+            color: #f8fafc;
+            font-size: 15px;
+        }
+        button {
+            padding: 10px 18px;
+            border: none;
+            border-radius: 8px;
+            background: #38bdf8;
+            color: #0f172a;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .summary {
+            color: #94a3b8;
+            margin-bottom: 20px;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+        }
+        .movie {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 14px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .poster {
+            width: 100%;
+            height: 360px;
+            object-fit: cover;
+            background: #0f172a;
+            display: block;
+        }
+        .poster-placeholder {
+            width: 100%;
+            height: 160px;
+            background: #172033;
+            color: #64748b;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+        }
+        .content {
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .title {
+            margin: 0;
+            font-size: 19px;
+            color: #f8fafc;
+        }
+        .meta {
+            color: #94a3b8;
+            font-size: 14px;
+        }
+        .badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 4px;
+        }
+        .badge {
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 999px;
+            padding: 4px 10px;
+            font-size: 12px;
+            color: #cbd5e1;
+        }
+        .rating {
+            border-color: #eab308;
+            color: #fde047;
+        }
+        .wiki-link {
+            margin-top: 6px;
+            font-size: 13px;
+            color: #38bdf8;
+            text-decoration: none;
+        }
+        .wiki-link:hover {
+            text-decoration: underline;
+        }
+        .empty {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 14px;
+            padding: 36px;
+            text-align: center;
+        }
+        .empty p {
+            color: #94a3b8;
+            margin: 8px 0 20px;
+        }
+        .back-link {
+            display: inline-block;
+            padding: 10px 18px;
+            border-radius: 8px;
+            background: #334155;
+            color: #f8fafc;
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <a class="brand" href="/">Каталог фильмов</a>
+            <form action="/results" method="GET">
+                <input type="text" name="q" value="{{.Query}}" placeholder="Новый поиск..." required>
+                <button type="submit">Найти</button>
+            </form>
+        </header>
+
+        {{if .Movies}}
+            <div class="summary">По запросу «<strong>{{.Query}}</strong>» найдено фильмов: {{len .Movies}}</div>
+            <section class="grid">
+                {{range .Movies}}
+                <article class="movie">
+                    {{if .PosterImageURL}}
+                        <img class="poster" src="{{.PosterImageURL}}" alt="{{.Title}}">
+                    {{else}}
+                        <div class="poster-placeholder">Постер отсутствует</div>
+                    {{end}}
+                    <div class="content">
+                        <h2 class="title">{{.Title}}</h2>
+                        <div class="meta">{{.Director}} &middot; {{.Year}}</div>
+                        <div class="badges">
+                            {{if .Genre}}<span class="badge">{{.Genre}}</span>{{end}}
+                            {{if .Duration}}<span class="badge">{{.Duration}}</span>{{end}}
+                            {{if .Rating}}<span class="badge rating">&#9733; {{.Rating}}</span>{{end}}
+                        </div>
+                        {{if .WikidataID}}
+                            <a class="wiki-link" href="https://www.wikidata.org/wiki/{{.WikidataID}}" target="_blank" rel="noopener noreferrer">Wikidata: {{.WikidataID}}</a>
+                        {{end}}
+                    </div>
+                </article>
+                {{end}}
+            </section>
+        {{else}}
+            <div class="empty">
+                <h2>Ничего не найдено</h2>
+                <p>По запросу «<strong>{{.Query}}</strong>» фильмы не найдены. Попробуйте другое слово из названия или имя режиссёра.</p>
+                <a class="back-link" href="/">Вернуться к поиску</a>
+            </div>
+        {{end}}
+    </div>
+</body>
+</html>

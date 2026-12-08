@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"html/template"
 
 	"task3-http-grpc/internal/domain"
 )
@@ -35,11 +36,13 @@ type ErrorResponse struct {
 
 type MovieHandler struct {
 	Provider domain.MovieUseCase
+	templates *template.Template
 }
 
 func NewMovieHandler(provider domain.MovieUseCase) *MovieHandler {
 	return &MovieHandler{
 		Provider: provider,
+		templates: parseTemplates(),
 	}
 }
 

@@ -160,6 +160,8 @@ func main() {
 	movieHandler := httphandler.NewMovieHandler(&useCase)
 
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{$}", movieHandler.SearchPage)
+	mux.HandleFunc("GET /results", movieHandler.SearchResultsPage)
 	mux.HandleFunc("GET /load-movies", movieHandler.GetMovieFromTo)
 	mux.HandleFunc("GET /last-movie", movieHandler.GetLastMovie)
 	mux.HandleFunc("GET /swagger/", httpSwagger.Handler())
