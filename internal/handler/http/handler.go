@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html/template"
 	"net/http"
 	"strconv"
 	"strings"
@@ -13,10 +14,15 @@ import (
 )
 
 type MovieResponse struct {
-	MovieId  int    `json:"id"`
-	Title    string `json:"title"`
-	Year     int    `json:"year"`
-	Director string `json:"director"`
+	MovieId         int      `json:"id"`
+	Title           string   `json:"title"`
+	Year            int      `json:"year"`
+	Director        string   `json:"director"`
+	Genre           *string  `json:"genre,omitempty"`
+	DurationMinutes *int     `json:"duration_minutes,omitempty"`
+	WikiDataID      *string  `json:"wikidata_id,omitempty"`
+	PosterImageURL  *string  `json:"poster_image_url,omitempty"`
+	Rating          *float64 `json:"rating,omitempty"`
 }
 
 type LoadMoviesResponse struct {
@@ -29,12 +35,14 @@ type ErrorResponse struct {
 }
 
 type MovieHandler struct {
-	Provider domain.MovieUseCase
+	Provider  domain.MovieUseCase
+	templates *template.Template
 }
 
 func NewMovieHandler(provider domain.MovieUseCase) *MovieHandler {
 	return &MovieHandler{
-		Provider: provider,
+		Provider:  provider,
+		templates: parseTemplates(),
 	}
 }
 
@@ -49,10 +57,15 @@ func toMovieResponse(movie *domain.Movie) *MovieResponse {
 		return nil
 	}
 	return &MovieResponse{
-		MovieId:  movie.MovieId,
-		Title:    movie.Title,
-		Year:     movie.Year,
-		Director: movie.Director,
+		MovieId:         movie.MovieId,
+		Title:           movie.Title,
+		Year:            movie.Year,
+		Director:        movie.Director,
+		Genre:           movie.Genre,
+		DurationMinutes: movie.DurationMinutes,
+		WikiDataID:      movie.WikidataID,
+		PosterImageURL:  movie.PosterImageURL,
+		Rating:          movie.Rating,
 	}
 }
 

@@ -149,16 +149,6 @@ func (m *MovieUseCase) SynchronizeMovies(ctx context.Context) error {
 		return fmt.Errorf("Couldn't get last movie: %w", err)
 	}
 
-	existingMovies, err := m.MovieRepo.GetMoviesBatch(ctx, 1, lastMovie.MovieId)
-	if err != nil {
-		return fmt.Errorf("Couldn't get existing movies from repository: %w", err)
-	}
-
-	existingMovieMap := make(map[int]struct{}, len(existingMovies))
-	for _, movie := range existingMovies {
-		existingMovieMap[movie.MovieId] = struct{}{}
-	}
-
 	jobs := make(chan int)
 	results := make(chan *domain.Movie)
 
@@ -172,12 +162,10 @@ func (m *MovieUseCase) SynchronizeMovies(ctx context.Context) error {
 	go func() {
 		defer close(jobs)
 		for id := 1; id <= lastMovie.MovieId; id++ {
-			if _, exists := existingMovieMap[id]; !exists {
-				select {
-				case <-ctx.Done():
-					return
-				case jobs <- id:
-				}
+			select {
+			case <-ctx.Done():
+				return
+			case jobs <- id:
 			}
 		}
 	}()
@@ -235,7 +223,7 @@ func (m *MovieUseCase) SearchMovies(ctx context.Context, query string) ([]*domai
 	}
 
 	keywords := domain.Tokenize(trimmedQuery)
-	
+
 	if len(keywords) == 0 {
 		return []*domain.Movie{}, domain.ErrEmptyQuery
 	}
@@ -249,7 +237,7 @@ func (m *MovieUseCase) SearchMovies(ctx context.Context, query string) ([]*domai
 	if err != nil {
 		return nil, fmt.Errorf("Couldn't get movies by IDs: %w", err)
 	}
-	
+
 	if err := m.SearchCache.SaveSearchResult(ctx, cacheKey, resultMovies, time.Hour); err != nil {
 		return nil, fmt.Errorf("Couldn't save search result to cache: %w", err)
 	}

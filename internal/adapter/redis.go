@@ -1,12 +1,13 @@
 package adapter
+
 import (
 	"context"
-	domain "task3-http-grpc/internal/domain"
+	"encoding/json"
+	"errors"
 	redis "github.com/redis/go-redis/v9"
 	"strconv"
-	"encoding/json"
+	domain "task3-http-grpc/internal/domain"
 	"time"
-	"errors"
 )
 
 type RedisMovieRepository struct {
@@ -24,7 +25,7 @@ func (rdb *RedisMovieRepository) IndexMovies(ctx context.Context, movies []*doma
 	if len(movies) == 0 {
 		return nil
 	}
-	
+
 	pipe := rdb.client.Pipeline()
 
 	for _, movie := range movies {
@@ -51,7 +52,7 @@ func (rdb *RedisMovieRepository) SearchIDsByWords(ctx context.Context, keywords 
 	for i, keyword := range keywords {
 		keys[i] = indexPrefix + keyword
 	}
-	
+
 	result, err := rdb.client.SInter(ctx, keys...).Result()
 	if err != nil {
 		return nil, err
@@ -81,14 +82,14 @@ func (rdb *RedisMovieRepository) GetSearchResult(ctx context.Context, key string
 	}
 
 	return movies, nil
-	
+
 }
 
 func (rdb *RedisMovieRepository) SaveSearchResult(ctx context.Context, key string, movies []*domain.Movie, ttl time.Duration) error {
 	if movies == nil {
 		movies = []*domain.Movie{}
 	}
-	
+
 	data, err := json.Marshal(movies)
 	if err != nil {
 		return err
@@ -107,7 +108,6 @@ func (rdb *RedisMovieRepository) CleanCache(ctx context.Context) error {
 	for iter.Next(ctx) {
 		keysToDelete = append(keysToDelete, iter.Val())
 	}
-
 
 	if err := iter.Err(); err != nil {
 		return err
